@@ -49,3 +49,31 @@ docker compose down
 - Prometheus and Grafana
 - SLIs, SLOs and alerting
 - Self-service developer platform
+
+## Kubernetes Platform
+
+The application runs on a local Kind Kubernetes cluster
+using native Docker Engine in Ubuntu WSL2.
+
+### Kubernetes Features
+
+- Dedicated application namespace
+- Three application replicas
+- ClusterIP service
+- CPU and memory resource management
+- Readiness and liveness probes
+- Automated pod recovery
+- Rolling updates
+- Deployment rollback
+
+### Reliability Testing
+
+- Simulated pod failure
+- Automated replica recovery
+- Failed deployment simulation
+- Kubernetes rollback
+- Incident documentation
+
+### Incident Reports
+
+- [INC-001 - Kubernetes Deployment Failure](docs/incidents/INC-001.md)
