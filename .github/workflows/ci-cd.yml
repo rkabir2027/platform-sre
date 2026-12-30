@@ -1,0 +1,44 @@
+name: Platform SRE CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose
+        run: docker compose config -q
+
+      - name: Build Docker image
+        run: docker compose build
+
+      - name: Start application
+        run: docker compose up -d --wait --wait-timeout 60
+
+      - name: Verify container health
+        run: |
+          docker compose ps
+          test "$(docker inspect pizza-web --format '{{.State.Health.Status}}')" = "healthy"
+
+      - name: Test website
+        run: curl --fail --show-error http://localhost:8080
+
+      - name: Show application logs
+        if: always()
+        run: docker compose logs
+
+      - name: Clean up
+        if: always()
+        run: docker compose down
