@@ -1,0 +1,76 @@
+name: Kubernetes CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kubernetes-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build application image
+        run: docker build -t pizza-app:v3 .
+
+      - name: Install Kind
+        run: |
+          curl -fLo kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+          sudo install -m 0755 kind /usr/local/bin/kind
+
+      - name: Create Kubernetes cluster
+        run: |
+          kind create cluster \
+            --name platform-sre-ci \
+            --wait 120s
+
+      - name: Load application image
+        run: |
+          kind load docker-image pizza-app:v3 \
+            --name platform-sre-ci
+
+      - name: Deploy application
+        run: |
+          kubectl apply -f kubernetes/namespace.yml
+          kubectl apply -f kubernetes/deployment.yml
+          kubectl apply -f kubernetes/service.yml
+
+      - name: Verify deployment
+        run: |
+          kubectl -n platform-sre rollout status \
+            deployment/pizza-web --timeout=120s
+
+          kubectl -n platform-sre get pods
+          kubectl -n platform-sre get services
+
+      - name: Test website
+        run: |
+          kubectl -n platform-sre port-forward \
+            svc/pizza-web 8082:80 > port-forward.log 2>&1 &
+
+          curl --fail --retry 10 \
+            --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1:8082/
+
+      - name: Collect troubleshooting information
+        if: failure()
+        run: |
+          kubectl -n platform-sre get all || true
+          kubectl -n platform-sre describe pods || true
+          kubectl -n platform-sre logs \
+            -l app=pizza-web --all-containers=true || true
+          cat port-forward.log || true
+
+      - name: Delete Kubernetes cluster
+        if: always()
+        run: |
+          kind delete cluster --name platform-sre-ci
